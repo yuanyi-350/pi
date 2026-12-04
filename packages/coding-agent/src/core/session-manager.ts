@@ -6,6 +6,7 @@ import {
 	type Message,
 	type SystemMessage,
 	type TextContent,
+	type ThinkingContent,
 	type ToolResultMessage,
 	type Usage,
 	type UserMessage,
@@ -91,6 +92,8 @@ export interface UsageEntry extends SessionEntryBase {
 export interface CompactionEntry<T = unknown> extends SessionEntryBase {
 	type: "compaction";
 	summary: string;
+	/** Provider-returned summarizer thinking blocks. Never included in model context. */
+	thinking?: ThinkingContent[];
 	firstKeptEntryId: string;
 	tokensBefore: number;
 	/** Extension-specific data (e.g., ArtifactIndex, version markers for structured compaction) */
@@ -1304,6 +1307,7 @@ export class SessionManager {
 		details?: T,
 		fromHook?: boolean,
 		usage?: Usage,
+		thinking?: ThinkingContent[],
 	): string {
 		const timestamp = new Date().toISOString();
 		const systemMessage = getCurrentSystemMessage(this.buildSessionProjection().messages);
@@ -1314,6 +1318,7 @@ export class SessionManager {
 			parentId: this.leafId,
 			timestamp,
 			summary,
+			thinking,
 			firstKeptEntryId: firstKeptEntryId ?? id,
 			tokensBefore,
 			details,

@@ -3037,6 +3037,7 @@ export class AgentSession {
 			let firstKeptEntryId: string;
 			let tokensBefore: number;
 			let usage: Usage | undefined;
+			let thinking: CompactionResult["thinking"];
 			let details: unknown;
 
 			if (extensionCompaction) {
@@ -3045,6 +3046,7 @@ export class AgentSession {
 				firstKeptEntryId = extensionCompaction.firstKeptEntryId;
 				tokensBefore = extensionCompaction.tokensBefore;
 				usage = extensionCompaction.usage;
+				thinking = extensionCompaction.thinking;
 				details = extensionCompaction.details;
 			} else {
 				// Shared default summary generator, also used by automatic compaction.
@@ -3059,6 +3061,7 @@ export class AgentSession {
 				firstKeptEntryId = result.firstKeptEntryId;
 				tokensBefore = result.tokensBefore;
 				usage = result.usage;
+				thinking = result.thinking;
 				details = result.details;
 			}
 
@@ -3066,7 +3069,15 @@ export class AgentSession {
 				throw new Error("Compaction cancelled");
 			}
 
-			this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
+			this.sessionManager.appendCompaction(
+				summary,
+				firstKeptEntryId,
+				tokensBefore,
+				details,
+				fromExtension,
+				usage,
+				thinking,
+			);
 			const newEntries = this.sessionManager.getEntries();
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
@@ -3088,6 +3099,7 @@ export class AgentSession {
 
 			const compactionResult: CompactionResult = {
 				summary,
+				thinking,
 				firstKeptEntryId,
 				tokensBefore,
 				estimatedTokensAfter,
@@ -3366,6 +3378,7 @@ export class AgentSession {
 			let firstKeptEntryId: string;
 			let tokensBefore: number;
 			let usage: Usage | undefined;
+			let thinking: CompactionResult["thinking"];
 			let details: unknown;
 
 			if (extensionCompaction) {
@@ -3374,6 +3387,7 @@ export class AgentSession {
 				firstKeptEntryId = extensionCompaction.firstKeptEntryId;
 				tokensBefore = extensionCompaction.tokensBefore;
 				usage = extensionCompaction.usage;
+				thinking = extensionCompaction.thinking;
 				details = extensionCompaction.details;
 			} else {
 				// Shared default summary generator, also used by manual compaction.
@@ -3388,11 +3402,20 @@ export class AgentSession {
 				firstKeptEntryId = compactResult.firstKeptEntryId;
 				tokensBefore = compactResult.tokensBefore;
 				usage = compactResult.usage;
+				thinking = compactResult.thinking;
 				details = compactResult.details;
 			}
 			abortController.signal.throwIfAborted();
 
-			this.sessionManager.appendCompaction(summary, firstKeptEntryId, tokensBefore, details, fromExtension, usage);
+			this.sessionManager.appendCompaction(
+				summary,
+				firstKeptEntryId,
+				tokensBefore,
+				details,
+				fromExtension,
+				usage,
+				thinking,
+			);
 			const newEntries = this.sessionManager.getEntries();
 			this._refreshFinalizedContext();
 			const estimatedTokensAfter = estimateMessagesTokens(this.sessionManager.buildSessionProjection().messages);
@@ -3414,6 +3437,7 @@ export class AgentSession {
 
 			const result: CompactionResult = {
 				summary,
+				thinking,
 				firstKeptEntryId,
 				tokensBefore,
 				estimatedTokensAfter,

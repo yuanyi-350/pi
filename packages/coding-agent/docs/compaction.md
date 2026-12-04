@@ -148,6 +148,7 @@ interface CompactionEntry<T = unknown> {
   parentId: string | null;
   timestamp: string;
   summary: string;
+  thinking?: ThinkingContent[]; // Summarizer thinking blocks, stored in the log only
   firstKeptEntryId: string;
   tokensBefore: number;
   usage?: Usage;       // LLM usage that generated the summary
@@ -164,7 +165,11 @@ interface CompactionDetails {
 
 Extensions can store any JSON-serializable data in `details`. The default compaction tracks file operations, but custom extension implementations can use their own structure. Generated and extension-provided summaries store their LLM `usage` when available so session totals include summarization work.
 
-See [`prepareCompaction()`](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/compaction/compaction.ts) and [`compact()`](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/compaction/compaction.ts) for the implementation. For direct programmatic summarization, `generateSummary()` returns the summary text and `generateSummaryWithUsage()` returns `{ text, usage }`.
+Manual and automatic compaction also preserve the summarizer's provider-returned thinking blocks in the optional `thinking` field. Each block retains its `thinking` text and any `thinkingSignature` or `redacted` metadata. For split user-message spans, blocks are stored in generation order: history summary first, then prefix summary. The field is omitted when the provider returns no thinking blocks. Extensions may supply the same field in their `CompactionResult`.
+
+This records only what the provider exposes: reasoning summaries or opaque signatures do not reveal hidden chain of thought. The saved blocks are log metadata and are not included in the rebuilt model context or later summary prompts. Earlier conversation messages, including their original thinking blocks, remain in the append-only session log.
+
+See [`prepareCompaction()`](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/compaction/compaction.ts) and [`compact()`](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/core/compaction/compaction.ts) for the implementation. For direct programmatic summarization, `generateSummary()` returns the summary text and `generateSummaryWithUsage()` returns `{ text, usage, thinking }`, with an empty `thinking` array when no thinking blocks were returned.
 
 ## Branch Summarization
 

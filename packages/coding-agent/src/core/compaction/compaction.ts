@@ -20,6 +20,7 @@ import type {
 	Model,
 	SimpleStreamOptions,
 	SystemMessage,
+	ThinkingContent,
 	TranscriptContext,
 	Usage,
 } from "@earendil-works/pi-ai/compat";
@@ -104,6 +105,8 @@ function getMessagesFromProjectedEntryForCompaction(entry: ProjectedSessionEntry
 /** Result from compact() - SessionManager adds uuid/parentUuid when saving */
 export interface CompactionResult<T = unknown> {
 	summary: string;
+	/** Provider-returned summarizer thinking blocks, stored in the log only. */
+	thinking?: ThinkingContent[];
 	firstKeptEntryId: string;
 	tokensBefore: number;
 	estimatedTokensAfter?: number;
@@ -694,7 +697,7 @@ function buildSummarizationContext(promptText: string): TranscriptContext {
 	});
 }
 
-/** Generate or update a conversation summary and return its provider usage. */
+/** Generate or update a conversation summary and return its provider usage and thinking blocks. */
 export async function generateSummaryWithUsage(
 	currentMessages: AgentMessage[],
 	model: Model<any>,
@@ -711,7 +714,7 @@ export async function generateSummaryWithUsage(
 	retry?: RetryPolicy,
 	callbacks?: RetryCallbacks,
 	sessionId?: string,
-): Promise<{ text: string; usage: Usage }> {
+): Promise<{ text: string; usage: Usage; thinking: ThinkingContent[] }> {
 	// Use update prompt if we have a previous summary, otherwise initial prompt
 	let basePrompt = previousSummary ? UPDATE_SUMMARIZATION_PROMPT : SUMMARIZATION_PROMPT;
 	if (customInstructions) {
@@ -751,7 +754,11 @@ export async function generateSummaryWithUsage(
 
 	const textContent = contentText(response.content);
 
-	return { text: textContent, usage: response.usage };
+	return {
+		text: textContent,
+		usage: response.usage,
+		thinking: response.content.filter((block) => block.type === "thinking"),
+	};
 }
 
 // ============================================================================
@@ -978,6 +985,7 @@ export async function compact(
 	// Generate summaries and merge into one
 	let summary: string;
 	let summaryUsage: Usage;
+	const thinking: ThinkingContent[] = [];
 
 	if (isSplitTurn && turnPrefixMessages.length > 0) {
 		let historyText = previousSummary ?? "No prior history.";
@@ -1001,6 +1009,7 @@ export async function compact(
 			);
 			historyText = historyResult.text;
 			historyUsage = historyResult.usage;
+			thinking.push(...historyResult.thinking);
 		}
 		const turnPrefixResult = await generateTurnPrefixSummary(
 			turnPrefixMessages,
@@ -1019,6 +1028,7 @@ export async function compact(
 		// Merge into single summary
 		summary = `${historyText}\n\n---\n\n**Turn Context (split turn):**\n\n${turnPrefixResult.text}`;
 		summaryUsage = historyUsage ? combineUsage(historyUsage, turnPrefixResult.usage) : turnPrefixResult.usage;
+		thinking.push(...turnPrefixResult.thinking);
 	} else {
 		// Just generate history summary
 		const result = await generateSummaryWithUsage(
@@ -1039,6 +1049,7 @@ export async function compact(
 		);
 		summary = result.text;
 		summaryUsage = result.usage;
+		thinking.push(...result.thinking);
 	}
 
 	// Compute file lists and append to summary
@@ -1054,6 +1065,7 @@ export async function compact(
 		firstKeptEntryId,
 		tokensBefore,
 		usage: summaryUsage,
+		thinking: thinking.length > 0 ? thinking : undefined,
 		details: { readFiles, modifiedFiles } as CompactionDetails,
 	};
 }
@@ -1074,7 +1086,7 @@ async function generateTurnPrefixSummary(
 	callbacks?: RetryCallbacks,
 	sessionId?: string,
 	customInstructions?: string,
-): Promise<{ text: string; usage: Usage }> {
+): Promise<{ text: string; usage: Usage; thinking: ThinkingContent[] }> {
 	const llmMessages = convertToLlm(messages);
 	const conversationText = serializeConversation(llmMessages);
 	let promptText = `# Conversation\n${conversationText}\n\n# Instructions\n${TURN_PREFIX_SUMMARIZATION_PROMPT}`;
@@ -1102,5 +1114,6 @@ async function generateTurnPrefixSummary(
 	return {
 		text: contentText(response.content),
 		usage: response.usage,
+		thinking: response.content.filter((block) => block.type === "thinking"),
 	};
 }

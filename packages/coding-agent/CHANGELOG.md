@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Preserve provider-returned summarizer thinking blocks in compaction session entries, including manual, automatic, and split-turn compaction, without adding them to model context.
+
 ## [1.8.0] - 2026-12-03
 
 ### New Features
